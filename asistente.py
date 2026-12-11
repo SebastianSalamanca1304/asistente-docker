@@ -138,13 +138,119 @@ TABLA_NUBES = """### ¿Dónde se despliega este contenedor?
 
 # ---------- Ayudas ----------
 
-def _empaquetar(propuesta):
-    """Escribe Dockerfile, .dockerignore y docker-compose.yml y los comprime en un .zip."""
+def _crear_readme(propuesta, descripcion=""):
+    """Construye un README.md con el objetivo, dependencias conocidas y pasos de Docker."""
+    import re
+
+    objetivo = propuesta.resumen.strip() or "Aplicación contenerizada con Docker."
+    # Extrae nombres de librerías mencionadas explícitamente en la descripción.
+    candidatas = re.findall(
+        r"(?i)\b(fastapi|flask|django|gradio|streamlit|pandas|numpy|scikit-learn|"
+        r"sklearn|matplotlib|pydantic|sqlalchemy|requests|tensorflow|torch|"
+        r"google-genai|uvicorn|pytest)\b", descripcion
+    )
+    librerias = list(dict.fromkeys(candidatas))
+    lista_librerias = (
+        "\n".join(f"- `{nombre}`" for nombre in librerias)
+        if librerias else
+        "- No se identificaron librerías concretas en la descripción. "
+        "Revise `requirements.txt` o los archivos de dependencias del proyecto."
+    )
+    comandos = "\n\n".join(
+        f"**{c.explicacion}**\n\n```bash\n{c.comando}\n```"
+        for c in propuesta.comandos
+    )
+    compose = propuesta.compose.strip()
+    return f"""# Proyecto Docker
+
+## Objetivo
+
+{objetivo}
+
+## Descripción
+
+Este proyecto se ejecuta dentro de un contenedor Docker para mantener un entorno
+reproducible y facilitar su ejecución en otros equipos.
+
+## Librerías y dependencias
+
+{lista_librerias}
+
+> La lista anterior incluye únicamente librerías reconocidas en la descripción
+> proporcionada. Confirme las dependencias y sus versiones en el archivo
+> `requirements.txt`, `pyproject.toml` o equivalente.
+
+## Requisitos previos
+
+- Docker Desktop instalado y en ejecución.
+- Los archivos `Dockerfile` y `docker-compose.yml` incluidos en este paquete.
+- Si la aplicación requiere variables de entorno, configurar sus valores antes
+  de iniciar el contenedor. No incluir contraseñas ni claves directamente en la imagen.
+
+## Ejecución con Docker
+
+1. Descomprima el paquete.
+2. Abra una terminal en la carpeta que contiene el `Dockerfile`.
+3. Construya la imagen:
+
+   ```bash
+   docker build -t mi-aplicacion .
+   ```
+4. Ejecute el contenedor. Ajuste el puerto y las variables de entorno según la aplicación:
+
+   ```bash
+   docker run --rm -p 7860:7860 --name mi-contenedor mi-aplicacion
+   ```
+5. Abra `http://localhost:7860` si la aplicación expone una interfaz web en ese puerto.
+
+## Ejecución con Docker Compose
+
+Desde la carpeta del proyecto ejecute:
+
+```bash
+docker compose up --build
+```
+
+Para ejecutarlo en segundo plano:
+
+```bash
+docker compose up --build -d
+```
+
+Para detener y retirar los contenedores:
+
+```bash
+docker compose down
+```
+
+## Comandos adicionales
+
+{comandos or "Consulte los comandos anteriores para construir y ejecutar el contenedor."}
+
+## Configuración Docker Compose
+
+```yaml
+{compose or "# No se proporcionó configuración docker-compose.yml."}
+```
+
+## Archivos incluidos
+
+- `Dockerfile`: instrucciones para construir la imagen.
+- `.dockerignore`: archivos excluidos del contexto de construcción.
+- `docker-compose.yml`: configuración para ejecutar los servicios.
+- `README.md`: documentación de propósito, dependencias y ejecución.
+"""
+
+
+def _empaquetar(propuesta, descripcion=""):
+    """Escribe los archivos Docker y README.md y los comprime en un .zip."""
     ruta_zip = os.path.join(tempfile.mkdtemp(), "contenedor.zip")
+    readme = _crear_readme(propuesta, descripcion)
     with zipfile.ZipFile(ruta_zip, "w", zipfile.ZIP_DEFLATED) as zf:
         zf.writestr("Dockerfile", propuesta.dockerfile.strip() + "\n")
         zf.writestr(".dockerignore", propuesta.dockerignore.strip() + "\n")
         zf.writestr("docker-compose.yml", propuesta.compose.strip() + "\n")
+        zf.writestr("README.md", readme)
     return ruta_zip
 
 
@@ -212,7 +318,7 @@ def _atender(modo, texto):
     estado = _nuevo_estado("propuesta", propuesta.model_dump_json())
     return (resumen, capas, compose_img, propuesta.dockerfile, propuesta.compose,
             reglas.tabla_practicas(propuesta.dockerfile, original), explicacion,
-            _texto_comandos(propuesta), _empaquetar(propuesta), estado)
+            _texto_comandos(propuesta), _empaquetar(propuesta, texto), estado)
 
 
 def generar(descripcion):
