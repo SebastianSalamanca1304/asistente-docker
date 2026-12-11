@@ -1,0 +1,7 @@
+# Librerías de la app (versiones fijas para que el contenedor sea reproducible)
+gradio==6.32.0
+google-genai==3.6.1
+pydantic==2.14.4
+matplotlib==3.11.2
+pandas==3.1.1
+PyYAML==6.0.4
