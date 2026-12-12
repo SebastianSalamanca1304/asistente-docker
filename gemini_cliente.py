@@ -26,7 +26,7 @@ def _obtener_cliente():
     """Crea el cliente de Gemini una sola vez, con la clave del entorno."""
     global _cliente
     if _cliente is None:
-        clave = os.environ.get("GEMINI_API_KEY")
+        clave = os.environ.get("d_GEMINI_API_KEY")
         if not clave:
             raise RuntimeError("Falta la variable de entorno GEMINI_API_KEY.")
         _cliente = genai.Client(api_key=clave)

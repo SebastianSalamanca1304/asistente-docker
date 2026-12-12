@@ -13,7 +13,7 @@ import gemini_cliente as gc
 INICIO = """## ¿Qué hace esta app?
 | Pestaña | Para qué sirve |
 |---|---|
-| 🛠️ **Generar** | Escribe el Dockerfile, el .dockerignore y el docker-compose.yml de una app a partir de su descripción. |
+| 🛠️ **Generar** | Orienta la preparación del proyecto y genera Dockerfile, .dockerignore y docker-compose.yml. |
 | 🔍 **Revisar** | Revisa un Dockerfile con ocho buenas prácticas y propone una versión corregida. |
 | 🩺 **Diagnosticar** | Explica por qué falló una construcción o un despliegue a partir de su registro (logs). |
 | 💬 **Preguntar** | Conversa sobre el último resultado: hasta 10 preguntas por resultado. |

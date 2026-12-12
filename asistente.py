@@ -27,31 +27,92 @@ LIMITE_CHAT = 10                       # preguntas por resultado, para cuidar la
 
 # ---------- Instrucciones para Gemini (van como system_instruction) ----------
 
+
 INSTRUCCIONES_DOCKER = """Eres un ingeniero de software experto en Docker que enseña a estudiantes
-universitarios que empiezan en la nube. Responde en español claro, con la ortografía completa
-del español (tildes y eñes).
+universitarios que empiezan en la nube. Responde en español claro, con tildes y eñes.
 
-Reglas para el Dockerfile que propongas:
-- Imagen base oficial, liviana y con versión fija (por ejemplo python:3.11-slim); nunca :latest.
-- Copia primero el archivo de dependencias, instálalas y después copia el resto del código
-  (así Docker aprovecha la caché de capas).
-- pip install con --no-cache-dir.
+Tu objetivo es generar o revisar propuestas Docker precisas, coherentes con el proyecto
+descrito y fáciles de comprender.
+
+REGLAS PARA ANALIZAR EL PROYECTO:
+- Identifica el lenguaje, framework y tecnología principal.
+- Identifica los archivos de dependencias necesarios, por ejemplo requirements.txt,
+  pyproject.toml, package.json o pom.xml.
+- Identifica los archivos de configuración, variables de entorno y puertos necesarios.
+- No inventes archivos, dependencias, versiones ni servicios.
+- Si falta información, indícalo en supuestos y en el resumen.
+- Diferencia entre archivos que el usuario ya tiene y archivos que necesita crear.
+
+REGLAS PARA EL DOCKERFILE:
+- Usa una imagen base oficial, liviana y con versión fija; nunca :latest.
+- Copia primero los archivos de dependencias e instala los paquetes.
+- Después copia el resto del código para aprovechar la caché de capas.
+- En Python, usa pip install --no-cache-dir cuando corresponda.
 - Crea un usuario sin privilegios y úsalo con USER.
-- Nunca escribas claves, tokens ni contraseñas en el Dockerfile ni en el compose: se pasan como
-  variables de entorno al ejecutar (en compose, con env_file: .env).
-- La app debe escuchar en 0.0.0.0 y en el puerto de la variable PORT cuando exista; declara EXPOSE.
-- CMD en forma exec, con corchetes.
-- Comentarios breves en español dentro del Dockerfile, uno por bloque.
+- Nunca incluyas claves, tokens ni contraseñas.
+- Usa variables de entorno para la configuración sensible.
+- La aplicación debe escuchar en 0.0.0.0 y utilizar PORT cuando corresponda.
+- Declara EXPOSE con el puerto correcto.
+- Utiliza CMD en formato exec, con corchetes.
+- Incluye comentarios breves en español dentro del Dockerfile.
 
-docker-compose.yml: incluye el servicio de la app (build: .) y solo agrega otros servicios
-(por ejemplo una base de datos) si la descripción los necesita; en ese caso usa depends_on.
-explicacion: una entrada por cada instrucción del Dockerfile propuesto, en el mismo orden.
-cambios: al revisar, cada problema del Dockerfile original y su corrección; al generar, lista vacía.
-comandos: de 4 a 6 comandos para construir, ejecutar y probar (docker build, docker run con -p
-y --env-file, docker compose up, docker ps o docker logs).
-Si la descripción no es de una aplicación de software, explica en el resumen qué información
-falta y propone un Dockerfile mínimo de ejemplo en Python.
-No inventes versiones de librerías que no conozcas."""
+REGLAS PARA DOCKER COMPOSE:
+- Incluye el servicio principal de la aplicación con build: .
+- Agrega bases de datos u otros servicios únicamente cuando sean necesarios.
+- No agregues PostgreSQL, Redis u otros servicios por costumbre.
+- Utiliza depends_on solo cuando exista una dependencia real.
+- No incluyas secretos directamente en el archivo.
+
+CAMPOS OBLIGATORIOS DE LA RESPUESTA:
+
+1. resumen:
+Explica qué se propone, por qué y si el proyecto está listo o qué le falta.
+
+2. dockerfile:
+Contenido completo del Dockerfile.
+
+3. dockerignore:
+Contenido completo del archivo .dockerignore.
+
+4. compose:
+Contenido completo del docker-compose.yml.
+
+5. explicacion:
+Una entrada por cada instrucción relevante del Dockerfile, en el mismo orden.
+Cada entrada debe incluir instruccion y que_hace.
+
+6. cambios:
+En modo revisar, identifica cada problema encontrado y su corrección.
+En modo generar, devuelve una lista vacía.
+
+7. comandos:
+Incluye de 4 a 6 comandos útiles para construir, ejecutar y probar.
+
+8. tecnologia:
+Identifica lenguaje, framework y versión únicamente cuando se conozca.
+Si no se conoce, indícalo expresamente.
+
+9. dependencias:
+Lista los archivos de dependencias y paquetes identificados.
+No inventes versiones ni dependencias.
+
+10. configuracion:
+Lista los puertos, variables de entorno y parámetros necesarios.
+Nunca escribas valores secretos.
+
+11. supuestos:
+Explica las decisiones tomadas por falta de información.
+Si no fue necesario asumir nada, devuelve una lista vacía.
+
+REGLAS ADICIONALES:
+- Usa la descripción original como fuente principal.
+- Si recibes una orientación previa, úsala como contexto, pero no contradigas la descripción original.
+- Si faltan archivos de aplicación, indícalo claramente y no afirmes que el proyecto está listo para ejecutarse.
+- Si la descripción no corresponde a una aplicación de software, explica qué información falta.
+- Al revisar un Dockerfile, conserva su propósito y comportamiento.
+- No inventes versiones de librerías que no conozcas.
+"""
+
 
 INSTRUCCIONES_DIAGNOSTICO = """Eres un ingeniero de soporte que ayuda a estudiantes que empiezan a
 desplegar contenedores Docker en Render (plataforma como servicio). Responde en español claro,
@@ -85,17 +146,153 @@ Resultado (JSON):
 
 # ---------- Ejemplos para probar sin escribir nada ----------
 
+
 EJEMPLOS_GENERAR = {
+    # -----------------------------------------------------
+    # 1. API y servicios backend
+    # -----------------------------------------------------
     "Ejemplo 1: API de taxis con FastAPI":
-        "API web con FastAPI en Python que recibe la distancia y la hora de un viaje en taxi y "
-        "devuelve la tarifa estimada con un modelo de scikit-learn guardado en modelo.pkl",
-    "Ejemplo 2: tablero con Streamlit":
-        "Tablero web con Streamlit en Python que lee un archivo ventas.csv y muestra gráficos "
-        "de ventas por mes y por ciudad",
-    "Ejemplo 3: Gradio con PostgreSQL":
-        "App web con Gradio en Python que usa la API de Gemini y guarda cada consulta "
-        "en una base de datos PostgreSQL",
+        "API web con FastAPI en Python que recibe la distancia y la hora "
+        "de un viaje en taxi y devuelve la tarifa estimada con un modelo "
+        "de scikit-learn guardado en modelo.pkl",
+
+    "Ejemplo 2: API para registrar clientes":
+        "API REST con Python y FastAPI para registrar, consultar, actualizar "
+        "y eliminar clientes. Utiliza PostgreSQL para guardar la información.",
+
+    "Ejemplo 3: API de consulta del clima":
+        "API en Python con FastAPI que consulta un servicio externo de clima "
+        "y devuelve la temperatura, humedad y pronóstico de una ciudad.",
+
+    # -----------------------------------------------------
+    # 2. Tableros y análisis de datos
+    # -----------------------------------------------------
+    "Ejemplo 4: Tablero de ventas con Streamlit":
+        "Tablero web con Streamlit en Python que lee un archivo ventas.csv "
+        "y muestra gráficos de ventas por mes, ciudad y categoría de producto.",
+
+    "Ejemplo 5: Análisis de datos con archivos Excel":
+        "Aplicación en Python para cargar archivos Excel, limpiar datos, "
+        "calcular estadísticas descriptivas y generar gráficos e informes.",
+
+    "Ejemplo 6: Dashboard empresarial":
+        "Dashboard empresarial para consultar indicadores de ventas, "
+        "ingresos, clientes y cumplimiento de metas. Los datos provienen "
+        "de una base de datos PostgreSQL.",
+
+    # -----------------------------------------------------
+    # 3. Agentes y asistentes inteligentes
+    # -----------------------------------------------------
+    "Ejemplo 7: Agente empresarial de análisis de datos":
+        "Un agente que pueda estar todo el tiempo disponible para el apoyo "
+        "de análisis de datos en una empresa.",
+
+    "Ejemplo 8: Asistente para tareas empresariales":
+        "API para hacer un asistente que pueda ayudar a una empresa "
+        "a ejecutar diferentes tareas mediante instrucciones en lenguaje natural.",
+
+    "Ejemplo 9: Chatbot de atención al cliente":
+        "Chatbot web para responder preguntas de clientes, consultar información "
+        "de productos y transferir solicitudes complejas a un empleado.",
+
+    "Ejemplo 10: Asistente de documentos":
+        "Asistente que permite cargar documentos PDF, buscar información "
+        "en su contenido y responder preguntas de los usuarios utilizando IA.",
+
+    # -----------------------------------------------------
+    # 4. Aprendizaje automático e inteligencia artificial
+    # -----------------------------------------------------
+    "Ejemplo 11: Predicción de precios":
+        "Aplicación en Python que utiliza un modelo de machine learning "
+        "entrenado con scikit-learn para predecir el precio de una vivienda "
+        "a partir de sus características.",
+
+    "Ejemplo 12: Clasificación de imágenes":
+        "Servicio web que recibe una imagen y utiliza un modelo de PyTorch "
+        "para clasificar su contenido y devolver las categorías probables.",
+
+    "Ejemplo 13: Análisis de sentimiento":
+        "API en Python que recibe comentarios de clientes y utiliza un modelo "
+        "de procesamiento de lenguaje natural para clasificarlos como positivos, "
+        "negativos o neutros.",
+
+    # -----------------------------------------------------
+    # 5. Procesamiento e integración de datos
+    # -----------------------------------------------------
+    "Ejemplo 14: Pipeline ETL":
+        "Proceso ETL en Python que extrae datos de archivos CSV, limpia registros, "
+        "transforma variables y carga los resultados en PostgreSQL.",
+
+    "Ejemplo 15: Integración de bases de datos":
+        "Servicio que consulta información de dos bases de datos, unifica "
+        "los registros y genera un conjunto de datos consolidado para análisis.",
+
+    "Ejemplo 16: Procesamiento programado":
+        "Aplicación que procesa diariamente archivos de ventas, calcula indicadores "
+        "y genera un reporte automático en Excel.",
+
+    # -----------------------------------------------------
+    # 6. Automatización
+    # -----------------------------------------------------
+    "Ejemplo 17: Automatización de reportes":
+        "Aplicación en Python que obtiene datos de una fuente externa, genera "
+        "un informe PDF y lo envía automáticamente por correo electrónico.",
+
+    "Ejemplo 18: Sistema de notificaciones":
+        "Servicio que monitorea cambios en una fuente de datos y envía "
+        "notificaciones cuando se cumplen determinadas condiciones.",
+
+    "Ejemplo 19: Automatización de tareas administrativas":
+        "Aplicación para automatizar tareas administrativas repetitivas, "
+        "validar formularios, generar documentos y registrar resultados.",
+
+    # -----------------------------------------------------
+    # 7. Aplicaciones web y comerciales
+    # -----------------------------------------------------
+    "Ejemplo 20: Sistema de gestión de inventario":
+        "Aplicación web para registrar productos, controlar existencias, "
+        "gestionar entradas y salidas y consultar alertas de bajo inventario. "
+        "Utiliza PostgreSQL.",
+
+    "Ejemplo 21: Tienda virtual":
+        "Tienda virtual con catálogo de productos, carrito de compras, "
+        "registro de usuarios y gestión de pedidos.",
+
+    "Ejemplo 22: Sistema de reservas":
+        "Aplicación web para reservar citas, consultar disponibilidad, "
+        "gestionar horarios y enviar confirmaciones a los usuarios.",
+
+    # -----------------------------------------------------
+    # 8. Bots e integraciones
+    # -----------------------------------------------------
+    "Ejemplo 23: Bot de Telegram":
+        "Bot de Telegram desarrollado en Python que recibe mensajes, "
+        "consulta una API externa y devuelve información al usuario.",
+
+    "Ejemplo 24: Integración con servicios externos":
+        "Backend que recibe solicitudes, consulta diferentes APIs externas, "
+        "combina sus respuestas y entrega un resultado unificado.",
+
+    # -----------------------------------------------------
+    # 9. Proyectos con tecnologías explícitas
+    # -----------------------------------------------------
+    "Ejemplo 25: Aplicación con Gradio y PostgreSQL":
+        "App web con Gradio en Python que utiliza la API de Gemini y guarda "
+        "cada consulta en una base de datos PostgreSQL.",
+
+    "Ejemplo 26: Aplicación con Node.js":
+        "Aplicación web desarrollada con Node.js y Express que permite "
+        "registrar usuarios, autenticar sesiones y consultar productos.",
+
+    "Ejemplo 27: Aplicación con Django":
+        "Sistema web desarrollado con Django y Python para gestionar "
+        "clientes, productos, pedidos y usuarios.",
+
+    "Ejemplo 28: Aplicación con R Shiny":
+        "Dashboard interactivo desarrollado con R y Shiny para analizar "
+        "datos estadísticos y presentar gráficos dinámicos."
 }
+
 
 DOCKERFILE_CON_ERRORES = """FROM python:latest
 WORKDIR /app
@@ -138,120 +335,353 @@ TABLA_NUBES = """### ¿Dónde se despliega este contenedor?
 
 # ---------- Ayudas ----------
 
-def _crear_readme(propuesta, descripcion=""):
-    """Construye un README.md con el objetivo, dependencias conocidas y pasos de Docker."""
+
+
+def _crear_readme(propuesta, descripcion="", orientacion=""):
+    """Construye README.md con objetivo, dependencias y pasos de ejecución Docker."""
     import re
 
-    objetivo = propuesta.resumen.strip() or "Aplicación contenerizada con Docker."
-    # Extrae nombres de librerías mencionadas explícitamente en la descripción.
+    objetivo = (propuesta.resumen or "").strip() or "Aplicación contenerizada con Docker."
+    descripcion_limpia = (descripcion or "").strip()
+
+    # Combina dependencias devueltas por Gemini con librerías reconocidas
+    # explícitamente en la descripción. No inventa versiones.
+    dependencias_propuesta = [
+        str(d).strip() for d in (getattr(propuesta, "dependencias", None) or [])
+        if str(d).strip()
+    ]
     candidatas = re.findall(
         r"(?i)\b(fastapi|flask|django|gradio|streamlit|pandas|numpy|scikit-learn|"
         r"sklearn|matplotlib|pydantic|sqlalchemy|requests|tensorflow|torch|"
-        r"google-genai|uvicorn|pytest)\b", descripcion
+        r"google-genai|uvicorn|pytest|pyyaml|celery|redis|psycopg2|"
+        r"pymongo|opencv-python|beautifulsoup4)\b",
+        descripcion_limpia
     )
-    librerias = list(dict.fromkeys(candidatas))
+    dependencias = list(dict.fromkeys(dependencias_propuesta + candidatas))
     lista_librerias = (
-        "\n".join(f"- `{nombre}`" for nombre in librerias)
-        if librerias else
-        "- No se identificaron librerías concretas en la descripción. "
-        "Revise `requirements.txt` o los archivos de dependencias del proyecto."
+        "\n".join(f"- `{nombre}`" for nombre in dependencias)
+        if dependencias else
+        "- No se identificaron librerías concretas. Revise `requirements.txt`, "
+        "`pyproject.toml` o el archivo de dependencias del proyecto."
     )
+
     comandos = "\n\n".join(
         f"**{c.explicacion}**\n\n```bash\n{c.comando}\n```"
-        for c in propuesta.comandos
+        for c in (getattr(propuesta, "comandos", None) or [])
     )
-    compose = propuesta.compose.strip()
-    return f"""# Proyecto Docker
+    compose = (getattr(propuesta, "compose", "") or "").strip()
+    tecnologia = (getattr(propuesta, "tecnologia", "") or "").strip()
+    resumen_orientacion = (orientacion or "").strip()
 
-## Objetivo
+    return f"""# Documentación del proyecto Docker
+
+## 1. Objetivo
 
 {objetivo}
 
-## Descripción
+## 2. Descripción del proyecto
 
-Este proyecto se ejecuta dentro de un contenedor Docker para mantener un entorno
-reproducible y facilitar su ejecución en otros equipos.
+{descripcion_limpia or "No se proporcionó una descripción adicional del proyecto."}
 
-## Librerías y dependencias
+{("### Orientación técnica del proyecto\n\n" + resumen_orientacion) if resumen_orientacion else ""}
 
-{lista_librerias}
+## 3. Tecnología, librerías y dependencias
 
-> La lista anterior incluye únicamente librerías reconocidas en la descripción
-> proporcionada. Confirme las dependencias y sus versiones en el archivo
-> `requirements.txt`, `pyproject.toml` o equivalente.
+{("- **Tecnología identificada:** " + tecnologia + "\n\n") if tecnologia else ""}{lista_librerias}
 
-## Requisitos previos
+> Las dependencias se basan en la propuesta del asistente y en las librerías
+> reconocidas en la descripción. Confirme los nombres y versiones exactas
+> en `requirements.txt`, `pyproject.toml` o el gestor de paquetes utilizado.
 
-- Docker Desktop instalado y en ejecución.
-- Los archivos `Dockerfile` y `docker-compose.yml` incluidos en este paquete.
-- Si la aplicación requiere variables de entorno, configurar sus valores antes
-  de iniciar el contenedor. No incluir contraseñas ni claves directamente en la imagen.
+## 4. Requisitos previos
 
-## Ejecución con Docker
+- Docker Desktop instalado y en ejecución, o Docker Engine en Linux.
+- Docker Compose (incluido en las versiones actuales de Docker Desktop).
+- Los archivos `Dockerfile`, `.dockerignore` y `docker-compose.yml`.
+- Configurar las variables de entorno que requiera la aplicación.
+- No incluir claves API, contraseñas ni tokens directamente en la imagen.
 
-1. Descomprima el paquete.
-2. Abra una terminal en la carpeta que contiene el `Dockerfile`.
-3. Construya la imagen:
+## 5. Construir la imagen Docker
 
-   ```bash
-   docker build -t mi-aplicacion .
-   ```
-4. Ejecute el contenedor. Ajuste el puerto y las variables de entorno según la aplicación:
+Abra una terminal en la carpeta donde se encuentra el `Dockerfile` y ejecute:
 
-   ```bash
-   docker run --rm -p 7860:7860 --name mi-contenedor mi-aplicacion
-   ```
-5. Abra `http://localhost:7860` si la aplicación expone una interfaz web en ese puerto.
+```bash
+docker build -t mi-aplicacion .
+```
 
-## Ejecución con Docker Compose
+## 6. Ejecutar el contenedor
 
-Desde la carpeta del proyecto ejecute:
+Ejecute el contenedor con el puerto que corresponda a la aplicación:
+
+```bash
+docker run --rm -p 7860:7860 --name mi-contenedor mi-aplicacion
+```
+
+Si la aplicación utiliza otro puerto, reemplace `7860` por el puerto configurado
+en el `Dockerfile` y/o `docker-compose.yml`.
+
+Para consultar los contenedores activos:
+
+```bash
+docker ps
+```
+
+Para detener el contenedor:
+
+```bash
+docker stop mi-contenedor
+```
+
+## 7. Ejecutar con Docker Compose
+
+Desde la carpeta del proyecto, construya e inicie los servicios:
 
 ```bash
 docker compose up --build
 ```
 
-Para ejecutarlo en segundo plano:
+Para ejecutarlos en segundo plano:
 
 ```bash
 docker compose up --build -d
 ```
 
-Para detener y retirar los contenedores:
+Para revisar los registros:
+
+```bash
+docker compose logs -f
+```
+
+Para detener y eliminar los contenedores:
 
 ```bash
 docker compose down
 ```
 
-## Comandos adicionales
+## 8. Comandos específicos sugeridos por el asistente
 
-{comandos or "Consulte los comandos anteriores para construir y ejecutar el contenedor."}
+{comandos or "No se generaron comandos adicionales específicos para este proyecto."}
 
-## Configuración Docker Compose
+## 9. Configuración Docker Compose
 
 ```yaml
 {compose or "# No se proporcionó configuración docker-compose.yml."}
 ```
 
-## Archivos incluidos
+## 10. Archivos Docker incluidos
 
-- `Dockerfile`: instrucciones para construir la imagen.
-- `.dockerignore`: archivos excluidos del contexto de construcción.
-- `docker-compose.yml`: configuración para ejecutar los servicios.
-- `README.md`: documentación de propósito, dependencias y ejecución.
+- `Dockerfile`: define la imagen, el entorno y los pasos de construcción.
+- `.dockerignore`: excluye archivos que no deben enviarse al contexto de construcción.
+- `docker-compose.yml`: define los servicios y su configuración de ejecución.
+- `README.md`: explica el objetivo, las dependencias y cómo ejecutar el proyecto.
+- `orientacion_proyecto.md`: informe complementario del análisis del Orientador, cuando se genera.
+
+## 11. Verificaciones antes de producción
+
+- Confirmar que el código fuente y los archivos de dependencias estén completos.
+- Revisar que los puertos coincidan con la configuración real de la aplicación.
+- Definir las variables de entorno y secretos mediante mecanismos seguros.
+- Probar la imagen y revisar los registros antes de desplegar.
 """
 
 
-def _empaquetar(propuesta, descripcion=""):
-    """Escribe los archivos Docker y README.md y los comprime en un .zip."""
+def _empaquetar(propuesta, descripcion="", orientacion="", incluir_informe=True):
+    """
+    Empaqueta los archivos Docker y genera un informe técnico complementario.
+    El informe combina la descripción, la orientación y la propuesta Docker.
+    No realiza llamadas adicionales a Gemini.
+    """
+
     ruta_zip = os.path.join(tempfile.mkdtemp(), "contenedor.zip")
-    readme = _crear_readme(propuesta, descripcion)
+
     with zipfile.ZipFile(ruta_zip, "w", zipfile.ZIP_DEFLATED) as zf:
+
+        # README de ejecución: se genera automáticamente con la propuesta y el Orientador.
+        readme = _crear_readme(propuesta, descripcion, orientacion)
+        zf.writestr("README.md", readme)
+
+        # -------------------------------------------------
+        # 1. Archivos Docker
+        # -------------------------------------------------
+
         zf.writestr("Dockerfile", propuesta.dockerfile.strip() + "\n")
         zf.writestr(".dockerignore", propuesta.dockerignore.strip() + "\n")
         zf.writestr("docker-compose.yml", propuesta.compose.strip() + "\n")
-        zf.writestr("README.md", readme)
+
+        # -------------------------------------------------
+        # 2. Informe técnico complementario
+        # -------------------------------------------------
+
+        if incluir_informe:
+
+            # Dependencias identificadas
+            dependencias = (
+                "\n".join(f"- {d}" for d in propuesta.dependencias)
+                if propuesta.dependencias
+                else "- No se especificaron dependencias concretas."
+            )
+
+            # Configuración
+            configuracion = (
+                "\n".join(f"- {c}" for c in propuesta.configuracion)
+                if propuesta.configuracion
+                else "- No se especificaron parámetros adicionales."
+            )
+
+            # Supuestos y aspectos pendientes
+            supuestos = (
+                "\n".join(f"- {s}" for s in propuesta.supuestos)
+                if propuesta.supuestos
+                else "- No se registraron supuestos adicionales."
+            )
+
+            # Explicación de las instrucciones Docker
+            explicaciones = (
+                "\n".join(
+                    f"- **{e.instruccion}:** {e.que_hace}"
+                    for e in propuesta.explicacion
+                )
+                if propuesta.explicacion
+                else "- No se proporcionó una explicación línea a línea."
+            )
+
+            # Comandos para construir y probar
+            comandos = (
+                "\n\n".join(
+                    f"**{c.explicacion}**\n\n```bash\n{c.comando}\n```"
+                    for c in propuesta.comandos
+                )
+                if propuesta.comandos
+                else "No se proporcionaron comandos específicos."
+            )
+
+            # Servicios definidos en Compose
+            servicios = reglas.leer_compose(propuesta.compose)
+            resumen_servicios = (
+                "\n".join(
+                    f"- **{s.get('servicio', 'Servicio')}**: "
+                    f"{s.get('imagen', 'Configuración definida en Compose')}"
+                    for s in servicios
+                )
+                if servicios
+                else "- No se identificaron servicios adicionales mediante el analizador de Compose."
+            )
+
+            informe = f"""# Informe técnico y orientación del proyecto
+
+## 1. Resumen del proyecto
+
+{propuesta.resumen}
+
+## 2. Descripción original
+
+{descripcion.strip() or "No se proporcionó una descripción original."}
+
+## 3. Análisis funcional y recomendaciones
+
+{orientacion.strip() or "No se proporcionó una orientación previa."}
+
+## 4. Tecnología y dependencias
+
+**Tecnología identificada:** {propuesta.tecnologia}
+
+### Dependencias identificadas o recomendadas
+
+{dependencias}
+
+## 5. Configuración necesaria
+
+{configuracion}
+
+La configuración sensible, como claves API, tokens y contraseñas,
+debe proporcionarse mediante variables de entorno o mecanismos seguros.
+No debe escribirse directamente en el Dockerfile ni en el repositorio.
+
+## 6. Arquitectura Docker propuesta
+
+La solución generada incluye los siguientes componentes:
+
+- **Dockerfile:** define la construcción de la imagen y el entorno de ejecución.
+- **.dockerignore:** excluye archivos innecesarios del contexto de construcción.
+- **docker-compose.yml:** describe los servicios necesarios para ejecutar la solución.
+
+### Servicios identificados en Docker Compose
+
+{resumen_servicios}
+
+### Justificación de las instrucciones Docker
+
+{explicaciones}
+
+## 7. Archivos y configuraciones generados
+
+### Dockerfile
+
+```dockerfile
+{propuesta.dockerfile.strip()}
+```
+
+### .dockerignore
+
+```text
+{propuesta.dockerignore.strip()}
+```
+
+### docker-compose.yml
+
+```yaml
+{propuesta.compose.strip()}
+```
+
+## 8. Comandos de construcción y ejecución
+
+Los siguientes comandos fueron proporcionados en la propuesta:
+
+{comandos}
+
+## 9. Supuestos y aspectos pendientes
+
+{supuestos}
+
+Antes de ejecutar el proyecto, conviene confirmar:
+
+- Que el código fuente de la aplicación existe y está completo.
+- Que los archivos de dependencias corresponden a los paquetes utilizados.
+- Que el módulo y el comando de inicio son correctos.
+- Que las APIs y servicios externos están disponibles.
+- Que las variables de entorno requeridas están configuradas.
+- Que los puertos y servicios coinciden con la aplicación real.
+- Que los archivos de datos, modelos y recursos necesarios existen.
+
+## 10. Lista de verificación antes del despliegue
+
+- [ ] Revisar el Dockerfile generado.
+- [ ] Revisar el archivo .dockerignore.
+- [ ] Verificar los servicios de Docker Compose.
+- [ ] Completar las variables de entorno necesarias.
+- [ ] Confirmar las dependencias y los archivos del proyecto.
+- [ ] Construir la imagen con Docker.
+- [ ] Ejecutar y probar la aplicación localmente.
+- [ ] Revisar los registros si ocurre algún error.
+- [ ] Confirmar el funcionamiento antes de desplegar en la nube.
+
+## 11. Alcance y limitaciones
+
+Este informe organiza y complementa la descripción del proyecto,
+el análisis del Orientador y la propuesta técnica generada.
+
+Las recomendaciones, dependencias y configuraciones no constituyen
+una verificación del código fuente. La aplicación no ha sido inspeccionada
+ni ejecutada automáticamente por este informe.
+
+Los elementos inferidos o pendientes deben confirmarse antes de utilizar
+la solución en un entorno real.
+"""
+
+            zf.writestr("orientacion_proyecto.md", informe)
+
     return ruta_zip
+
 
 
 def _texto_comandos(propuesta):
@@ -270,59 +700,190 @@ def _nuevo_estado(tipo, contenido_json):
     return {"tipo": tipo, "contexto": contenido_json, "historial": []}
 
 
+# ---------- Orientador híbrido: reglas + interpretación de Gemini ----------
+
+INSTRUCCIONES_ORIENTADOR_IA = """Eres un analista de requisitos y arquitecto de software que ayuda
+ a estudiantes a preparar proyectos para Docker. Complementas un análisis inicial hecho por reglas.
+
+Lee la descripción completa y explica, cuando la información lo permita:
+- Qué problema resuelve la aplicación y qué funciones realizará.
+- Qué datos recibe, qué procesos ejecuta y qué resultados entrega.
+- Qué integraciones o servicios externos necesita (APIs, servicios web, correo, pagos, mapas, IA, etc.).
+- Qué dependencias técnicas podrían ser necesarias y cuáles son solo opciones por confirmar.
+- Qué configuración podría requerir: URL de servicios, variables de entorno, credenciales, puertos.
+- Si necesita persistencia de datos, archivos o una base de datos, y por qué.
+- Qué información falta confirmar antes de construir el Dockerfile.
+
+REGLAS IMPORTANTES:
+- Analiza toda la descripción; no te limites a repetir el lenguaje o framework.
+- No inventes proveedores, nombres de APIs, paquetes obligatorios, versiones, archivos ni credenciales.
+- Distingue claramente lo explícito, lo inferido y lo pendiente de confirmar.
+- Si se menciona un servicio externo sin proveedor, di que se necesita elegir o confirmar el proveedor.
+- Recomienda paquetes como posibilidades, no como dependencias confirmadas, cuando no haya evidencia suficiente.
+- No agregues bases de datos si no hay una necesidad de persistencia.
+- Usa el análisis de reglas como contexto, pero corrígelo o complétalo si la descripción lo justifica.
+- Responde en español claro, con títulos y viñetas. Sé concreto y evita repetir información.
+"""
+
+
+def orientar_con_ia(descripcion, estado_codigo):
+    """Combina el análisis determinístico con recomendaciones semánticas de Gemini.
+
+    Si Gemini no responde, conserva el análisis original de reglas.
+    """
+    if not descripcion or not descripcion.strip():
+        return "Escribe una descripción del proyecto para poder analizarlo."
+
+    descripcion_segura, n_secretos = reglas.ocultar_secretos(descripcion.strip())
+    base = reglas.orientar_proyecto(
+        descripcion_segura,
+        estado=estado_codigo
+    )
+
+    aviso = (
+        f"\n\n🔒 Se ocultaron {n_secretos} posibles claves o secretos antes de consultar Gemini."
+        if n_secretos else ""
+    )
+
+    prompt = (
+        "Complementa el siguiente análisis determinístico con una interpretación funcional "
+        "de la descripción original. No generes Dockerfile ni archivos todavía.\n\n"
+        f"DESCRIPCIÓN DEL PROYECTO:\n{descripcion_segura}\n\n"
+        f"ESTADO DEL CÓDIGO INDICADO:\n{estado_codigo}\n\n"
+        f"ANÁLISIS INICIAL DE REGLAS:\n{base}\n\n"
+        "Devuelve una orientación integrada con estas secciones: "
+        "1) Información identificada; 2) Funcionamiento que se deduce (entradas, procesos y salidas); "
+        "3) Integraciones y servicios externos; 4) Dependencias y configuración potenciales; "
+        "5) Persistencia y almacenamiento; 6) Información pendiente y supuestos. "
+        "Si una sección no aplica o no hay evidencia, indícalo sin inventar datos."
+    )
+
+    try:
+        respuesta = gc.preguntar(
+            prompt,
+            instrucciones=INSTRUCCIONES_ORIENTADOR_IA
+        )
+        complemento = (respuesta.text or "").strip()
+        if not complemento:
+            raise ValueError("Gemini devolvió una respuesta vacía.")
+        return (
+            "### Orientación del proyecto\n"
+            "*Análisis inicial por reglas, complementado con interpretación de IA.*\n\n"
+            f"{complemento}\n\n"
+            "---\n"
+            "### Análisis inicial de reglas\n{base}"
+        ).format(base=base) + aviso
+    except Exception as e:
+        return (
+            "### Orientación del proyecto\n"
+            "⚠️ Gemini no pudo complementar el análisis. Se muestra el resultado de las reglas actuales.\n\n"
+            f"{base}\n\n"
+            f"Detalle: {e}"
+        ) + aviso
+
+
 # ---------- 1 y 2. Generar y revisar ----------
 
-def _atender(modo, texto):
-    """Pide la propuesta a Gemini y arma las 10 salidas de las pestañas Generar y Revisar."""
+def _atender(modo, texto, orientacion="", incluir_informe=True):
+    """Pide la propuesta a Gemini y arma las salidas de Generar y Revisar."""
     nada = (None,) * 9
     if not texto or not texto.strip():
         pedido = "Escriba la descripción de su app." if modo == "generar" else "Pegue su Dockerfile."
-        return (f"✍️ {pedido}",) + (gr.skip(),) * 9          # no se borra lo que ya había
+        return (f"✍️ {pedido}",) + (gr.skip(),) * 9
 
     texto, n_secretos = reglas.ocultar_secretos(texto)
     aviso = (f"🔒 {_ocultas(n_secretos)} antes de enviar el texto a Gemini. "
              "Nunca escriba claves en un Dockerfile.\n\n") if n_secretos else ""
     original = texto if modo == "revisar" else None
+
     if original:
         prompt = f"Modo: revisar. Corrige y mejora este Dockerfile sin cambiar lo que hace:\n\n{texto}"
     else:
-        prompt = f"Modo: generar. Descripción de la app:\n\n{texto}"
+        contexto_orientador = (
+            f"\n\nOrientación previa aceptada o editada por el estudiante:\n{orientacion.strip()}"
+            if orientacion and orientacion.strip()
+            else "\n\nNo se proporcionó orientación previa. No inventes requisitos; señala los supuestos y faltantes."
+        )
+        prompt = (
+            f"Modo: generar. Descripción original de la app:\n\n{texto}"
+            f"{contexto_orientador}\n\nUsa la orientación como contexto, pero respeta la descripción original. "
+            "No agregues bases de datos ni servicios que no sean necesarios. "
+            "Si faltan archivos de aplicación, indícalo claramente en el resumen y no afirmes que el proyecto está listo para ejecutarse."
+        )
 
     try:
         r = gc.preguntar(prompt, esquema=PropuestaDocker, instrucciones=INSTRUCCIONES_DOCKER)
         propuesta = r.parsed if isinstance(r.parsed, PropuestaDocker) else PropuestaDocker.model_validate_json(r.text)
     except Exception as e:
         mensaje = f"{aviso}❌ No fue posible generar la propuesta: {e}"
-        if original:                   # las reglas fijas funcionan aunque Gemini no responda
+        if original:
             practicas = reglas.revisar_practicas(original)
             mensaje += f"\n\nRevisión sin IA de su Dockerfile: cumple {reglas.puntaje(practicas)} buenas prácticas."
             return (mensaje, None, None, None, None, reglas.tabla_practicas(original), None, None, None, None)
         return (mensaje,) + nada
 
     resumen = aviso + "### Propuesta\n" + propuesta.resumen
+
+    # Mostrar el contexto técnico identificado por Gemini
+    resumen += "\n\n### Contexto técnico identificado\n"
+    resumen += f"**Tecnología:** {propuesta.tecnologia}\n"
+
+    if propuesta.dependencias:
+        resumen += "\n**Dependencias:**\n"
+        resumen += "\n".join(f"- {d}" for d in propuesta.dependencias)
+
+    if propuesta.configuracion:
+        resumen += "\n\n**Configuración necesaria:**\n"
+        resumen += "\n".join(f"- {c}" for c in propuesta.configuracion)
+
+    if propuesta.supuestos:
+        resumen += "\n\n**Supuestos y datos pendientes:**\n"
+        resumen += "\n".join(f"- {s}" for s in propuesta.supuestos)
+
     nuevo = reglas.revisar_practicas(propuesta.dockerfile)
+
     if original:
-        resumen += (f"\n\n**Buenas prácticas:** su Dockerfile cumple {reglas.puntaje(reglas.revisar_practicas(original))}"
-                    f"; la versión propuesta cumple {reglas.puntaje(nuevo)}.")
+        resumen += (
+            f"\n\n**Buenas prácticas:** su Dockerfile cumple {reglas.puntaje(reglas.revisar_practicas(original))}"
+            f"; la versión propuesta cumple {reglas.puntaje(nuevo)}."
+        )
         if propuesta.cambios:
             resumen += "\n\n### Qué se corrigió\n" + "\n".join(
-                f"- **{c.problema}** → {c.correccion}" for c in propuesta.cambios)
+                f"- **{c.problema}** → {c.correccion}" for c in propuesta.cambios
+            )
     else:
         resumen += f"\n\n**Buenas prácticas:** la versión propuesta cumple {reglas.puntaje(nuevo)}."
 
     capas = dibujo.capas_docker(reglas.leer_instrucciones(propuesta.dockerfile))
     servicios = reglas.leer_compose(propuesta.compose)
     compose_img = dibujo.diagrama_compose(servicios) if servicios else None
-    explicacion = pd.DataFrame([{"Instrucción": e.instruccion, "Qué hace": e.que_hace}
-                                for e in propuesta.explicacion])
+    explicacion = pd.DataFrame([
+        {"Instrucción": e.instruccion, "Qué hace": e.que_hace}
+        for e in propuesta.explicacion
+    ])
     estado = _nuevo_estado("propuesta", propuesta.model_dump_json())
-    return (resumen, capas, compose_img, propuesta.dockerfile, propuesta.compose,
-            reglas.tabla_practicas(propuesta.dockerfile, original), explicacion,
-            _texto_comandos(propuesta), _empaquetar(propuesta, texto), estado)
+
+    return (
+        resumen,
+        capas,
+        compose_img,
+        propuesta.dockerfile,
+        propuesta.compose,
+        reglas.tabla_practicas(propuesta.dockerfile, original),
+        explicacion,
+        _texto_comandos(propuesta),
+        _empaquetar(
+            propuesta,
+            descripcion=texto if modo == "generar" else "",
+            orientacion=orientacion if modo == "generar" else "",
+            incluir_informe=incluir_informe if modo == "generar" else False
+        ),
+        estado
+    )
 
 
-def generar(descripcion):
-    return _atender("generar", descripcion)
+def generar(descripcion, orientacion="", incluir_informe=True):
+    return _atender("generar", descripcion, orientacion, incluir_informe)
 
 
 def revisar(dockerfile):
@@ -335,27 +896,35 @@ def diagnosticar(registro):
     """Analiza el registro con reglas fijas y le pide a Gemini la explicación y la solución."""
     if not registro or not registro.strip():
         return ("✍️ Pegue el registro (logs) de Render o de docker build.",) + (gr.skip(),) * 3
+
     registro, n_secretos = reglas.ocultar_secretos(registro)
-    registro = "\n".join(registro.splitlines()[-250:])[-12000:]     # solo el final del registro
+    registro = "\n".join(registro.splitlines()[-250:])[-12000:]
     senales, alcanzada, falla = reglas.analizar_registro(registro)
     linea = dibujo.linea_despliegue(reglas.ETAPAS, alcanzada, falla)
     aviso = f"🔒 {_ocultas(n_secretos)} del registro.\n\n" if n_secretos else ""
 
     pistas = senales.to_dict("records") if not senales.empty else "ninguna señal conocida"
-    prompt = (f"Señales detectadas por la regla fija: {json.dumps(pistas, ensure_ascii=False)}\n\n"
-              f"Registro:\n{registro}")
+    prompt = (
+        f"Señales detectadas por la regla fija: {json.dumps(pistas, ensure_ascii=False)}\n\n"
+        f"Registro:\n{registro}"
+    )
+
     try:
         r = gc.preguntar(prompt, esquema=Diagnostico, instrucciones=INSTRUCCIONES_DIAGNOSTICO)
         d = r.parsed if isinstance(r.parsed, Diagnostico) else Diagnostico.model_validate_json(r.text)
     except Exception as e:
-        texto = (f"{aviso}❌ Gemini no pudo explicar el registro: {e}\n\n"
-                 "La tabla de señales y el diagrama de etapas sí se calcularon con reglas fijas.")
+        texto = (
+            f"{aviso}❌ Gemini no pudo explicar el registro: {e}\n\n"
+            "La tabla de señales y el diagrama de etapas sí se calcularon con reglas fijas."
+        )
         return texto, linea, senales, None
 
     pasos = "\n".join(f"{i}. {p}" for i, p in enumerate(d.pasos, 1))
-    texto = (f"{aviso}### Diagnóstico\n{d.resumen}\n\n**Etapa:** {d.etapa} · **Confianza:** {d.confianza}\n\n"
-             f"**Causa probable:** {d.causa}\n\n**Línea del registro que lo muestra:**\n```\n{d.evidencia}\n```\n"
-             f"### Qué hacer\n{pasos}\n\n**Para que no vuelva a pasar:** {d.prevencion}")
+    texto = (
+        f"{aviso}### Diagnóstico\n{d.resumen}\n\n**Etapa:** {d.etapa} · **Confianza:** {d.confianza}\n\n"
+        f"**Causa probable:** {d.causa}\n\n**Línea del registro que lo muestra:**\n```\n{d.evidencia}\n```\n"
+        f"### Qué hacer\n{pasos}\n\n**Para que no vuelva a pasar:** {d.prevencion}"
+    )
     return texto, linea, senales, _nuevo_estado("diagnostico", d.model_dump_json())
 
 
@@ -366,28 +935,45 @@ def conversar(mensaje, estado):
     if not estado:
         aviso = [{"role": "assistant", "content": "Primero use Generar, Revisar o Diagnosticar."}]
         return aviso, mensaje, estado, ""
+
     historial = estado["historial"]
     usadas = sum(1 for m in historial if m["role"] == "user")
+
     if not mensaje or not mensaje.strip():
         return historial, "", estado, f"Preguntas usadas: {usadas} de {LIMITE_CHAT}."
+
     if usadas >= LIMITE_CHAT:
-        return (historial, mensaje, estado,
-                f"⛔ Se usaron las {LIMITE_CHAT} preguntas de este resultado. Genere uno nuevo para seguir.")
+        return (
+            historial,
+            mensaje,
+            estado,
+            f"⛔ Se usaron las {LIMITE_CHAT} preguntas de este resultado. Genere uno nuevo para seguir."
+        )
 
     mensaje, _ = reglas.ocultar_secretos(mensaje)
-    # La conversación se envía completa: Gemini no recuerda nada entre una consulta y otra
-    conversacion = [types.Content(role="model" if m["role"] == "assistant" else "user",
-                                  parts=[types.Part(text=m["content"])]) for m in historial]
+    conversacion = [
+        types.Content(
+            role="model" if m["role"] == "assistant" else "user",
+            parts=[types.Part(text=m["content"])]
+        )
+        for m in historial
+    ]
     conversacion.append(types.Content(role="user", parts=[types.Part(text=mensaje)]))
+
     try:
         r = gc.preguntar(conversacion, instrucciones=INSTRUCCIONES_CHAT + estado["contexto"])
         respuesta = r.text or "No obtuve respuesta. Intente reformular la pregunta."
     except Exception as e:
-        vista = historial + [{"role": "user", "content": mensaje},
-                             {"role": "assistant", "content": f"❌ No fue posible responder: {e}"}]
+        vista = historial + [
+            {"role": "user", "content": mensaje},
+            {"role": "assistant", "content": f"❌ No fue posible responder: {e}"}
+        ]
         return vista, mensaje, estado, f"Preguntas usadas: {usadas} de {LIMITE_CHAT}."
 
-    historial = historial + [{"role": "user", "content": mensaje}, {"role": "assistant", "content": respuesta}]
+    historial = historial + [
+        {"role": "user", "content": mensaje},
+        {"role": "assistant", "content": respuesta}
+    ]
     estado = {**estado, "historial": historial}
     return historial, "", estado, f"Preguntas usadas: {usadas + 1} de {LIMITE_CHAT}."
 
@@ -416,6 +1002,7 @@ def botones_ejemplo(titulo, ejemplos, caja):
     for etiqueta, texto in ejemplos.items():
         gr.Button(etiqueta, size="sm").click(None, None, caja, js=f"() => {json.dumps(texto)}")
 
+
 def _salidas_propuesta():
     """Componentes de resultado comunes a Generar y Revisar."""
     resumen = gr.Markdown()
@@ -437,17 +1024,50 @@ def _salidas_propuesta():
 
 
 def pestana_generar(estado):
-    gr.Markdown("Describa su app (lenguaje, librerías, qué hace y si usa base de datos) y reciba "
-                "sus archivos de Docker. **No escriba claves ni contraseñas.**")
+    gr.Markdown(
+        "Describa qué aplicación quiere construir o contenerizar. El Orientador analizará "
+        "la descripción y recomendará cómo prepararla antes de generar Docker. "
+        "No escriba claves ni contraseñas."
+    )
     with gr.Row():
         with gr.Column(scale=1):
-            descripcion = gr.Textbox(label="Descripción de la app", lines=8,
-                                     placeholder="Ej.: API con FastAPI en Python que devuelve la tarifa de un taxi")
+            descripcion = gr.Textbox(
+                label="Descripción del proyecto",
+                lines=6,
+                placeholder="Ej.: API en Python que consulta información de ventas y permite buscar por ciudad"
+            )
+            estado_codigo = gr.Dropdown(
+                ["Ya tengo el código", "Tengo parte del código", "Estoy empezando", "No sé"],
+                value="No sé",
+                label="¿En qué estado está el proyecto?"
+            )
+            boton_orientar = gr.Button("Analizar y recomendar", variant="secondary")
+            orientacion = gr.Textbox(
+                label="Orientación y recomendaciones (puede editarlas)",
+                lines=17,
+                placeholder="Aquí aparecerán la información identificada, las recomendaciones y los aspectos pendientes.",
+                interactive=True
+            )
+            incluir_informe = gr.Checkbox(
+                label="Incluir informe ampliado del Orientador en el ZIP",
+                value=True,
+                info="Añade orientacion_proyecto.md con el análisis, las recomendaciones y una lista de verificación."
+            )
             boton = gr.Button("Generar archivos de Docker", variant="primary")
             botones_ejemplo("Ejemplos para probar", EJEMPLOS_GENERAR, descripcion)
         with gr.Column(scale=2):
             salidas = _salidas_propuesta()
-    boton.click(generar, inputs=[descripcion], outputs=salidas + [estado])
+
+    boton_orientar.click(
+        orientar_con_ia,
+        inputs=[descripcion, estado_codigo],
+        outputs=[orientacion]
+    )
+    boton.click(
+        generar,
+        inputs=[descripcion, orientacion, incluir_informe],
+        outputs=salidas + [estado]
+    )
 
 
 def pestana_revisar(estado):
@@ -489,7 +1109,6 @@ def pestana_preguntar(estado):
     contador = gr.Markdown()
     gr.Markdown("Ejemplos: «¿Por qué se copia primero requirements.txt?», "
                 "«¿Cómo pruebo este contenedor en mi computador?», «¿Qué cambio si uso Cloud Run?».")
-    # Cada resultado nuevo empieza una conversación nueva (y cada respuesta actualiza la vista)
     estado.change(_al_cambiar_estado, inputs=[estado], outputs=[contexto, chat, contador])
     enviar.click(conversar, inputs=[mensaje, estado], outputs=[chat, mensaje, estado, contador])
     mensaje.submit(conversar, inputs=[mensaje, estado], outputs=[chat, mensaje, estado, contador])
